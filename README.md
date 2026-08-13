@@ -276,7 +276,7 @@ tts = MurfTTSService(
 
 - Python >= 3.11
 - pipecat-ai >= 0.0.108, < 2.0.0
-- websockets >= 15.0.1, < 16.0
+- websockets >= 15.0.1, < 18.0
 - loguru >= 0.7.3
 - python-dotenv >= 1.1.1
 

@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.6] - 2026-08-13
+
+### Changed
+- **websockets upper bound raised to `<18.0`** (from `>=15.0.1,<16.0` to `>=15.0.1,<18.0`), so 15.x, 16.x, and 17.x all install. No Murf TTS API changes were required; the service already uses the asyncio client (`send`/`ping` positional args, `additional_headers`).
+- **`on_audio_context_interrupted` now calls `super()`** after sending Murf's `clear` message, matching the `WebsocketTTSService` override contract (parent is currently a no-op; interrupt cleanup still runs in Pipecat after this hook).
+
 ## [0.2.5] - 2026-07-28
 
 ### Fixed

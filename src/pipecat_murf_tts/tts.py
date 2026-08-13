@@ -411,6 +411,7 @@ class MurfTTSService(WebsocketTTSService):
                 logger.debug(f"{self} cleared context {context_id}")
             except Exception as e:
                 logger.error(f"{self} error cancelling context: {e}")
+        await super().on_audio_context_interrupted(context_id)
 
     async def _process_messages(self) -> None:
         """Process messages from Murf WebSocket."""
@@ -440,9 +441,10 @@ class MurfTTSService(WebsocketTTSService):
     async def _process_json_message(self, data: Dict[str, Any]) -> None:
         """Process JSON messages from Murf.
 
-        Handles two message types:
-        1. audioOutput: Contains base64-encoded audio data
-        2. finalOutput: Indicates end of synthesis (final=true)
+        Handles three message types:
+        1. error: Contains an error payload; emits TTSStoppedFrame and reports the error.
+        2. audio: Contains base64-encoded audio data.
+        3. final: Indicates end of synthesis (final=true); finalizes the context.
 
         Args:
             data: JSON message data from Murf websocket.
