@@ -76,6 +76,7 @@ async def main():
             channel_type=CHANNEL_TYPE,
             format="PCM",
             max_buffer_delay_in_ms=0,
+            add_word_timestamps=True,
         ),
     )
 
