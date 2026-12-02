@@ -5,6 +5,27 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.7] - 2026-12-02
+
+### Added
+- **Word timestamps.** `InputParams.add_word_timestamps` (default `False`, matching the Murf API) asks Falcon for word timing on the WebSocket. Completed words are passed to Pipecat with `add_word_timestamps()`, using each word's `start_s` on the context clock. Pipecat receives the text that was sent, so casing and punctuation stay as written; Falcon's lowercased words and spelled-out numbers are not forwarded as the spoken text. A repeated stretch of speech is ignored, and words in one frame are ordered by start time. A word missing a start or an end is skipped. Text no word matched is sent when Murf sends `final`. While this is on, spoken text comes from those timestamps (`push_text_frames=False`). Chinese, Japanese, and Korean locales get no timestamp frames, so timestamps stay off for them and text is pushed per sentence.
+- **Connection events.** `on_connected`, `on_connection_error`, and `on_disconnected` now fire. `on_disconnected` fires only when a socket was open.
+- **`locale`**, **`volume_offset`** (`voice_config.volume_offset` on the wire, -50 to 50), and **`predictive_chunking`** (`strict` or `lenient`). `locale` is also Pipecat's sentence-aggregation language. Murf has deprecated `multi_native_locale` in favor of `locale` on all TTS endpoints, and the WebSocket reference lists only `locale`. This service still accepts `multi_native_locale`, but now sends it to Murf as `voice_config.locale` (earlier releases sent `multi_native_locale`). Use `locale` instead. `locale` wins when both are set.
+- **`format_pronunciation()`** for Pipecat's `pronunciation_transform_ipa()`. Falcon inline IPA is `"/phonemes/"`.
+- Warnings are logged with `warning_code` and `trace_id`. Errors include `error_code` and `trace_id`.
+
+### Changed
+- **Default model is `falcon-2.1`.** The WebSocket serves Falcon 2.1 only. `falcon-2`, `falcon2`, and `falcon` are still accepted and use that model. `GEN2` is not served on this endpoint and logs a warning if selected.
+- **`min_buffer_size` accepts 0 to 1000** (previously 40 to 160). The client default stays 40. The Murf server default, when the field is omitted, is 100.
+- **Connections opened on Pipecat 1.10+** use `WebsocketService._websocket_connect`, so a send that stalls is bounded. Older Pipecat releases still use `websockets.connect`.
+- **A Murf error ends the context only when `fatal` is true.** A fatal error still pushes `TTSStoppedFrame` and an `ErrorFrame`, as before. A non-fatal error pushes only an `ErrorFrame`, and the stream stays open. An error for a context that is no longer open (for example after an interruption) is logged and not pushed, as before. An error without a `context_id` is now pushed as an `ErrorFrame` instead of being dropped. The error text now includes `error_code`, `fatal`, `context_id`, and `trace_id`.
+- **A voice or language change** finishes the current Murf context and opens a new one for the rest of the turn. The locale sent to Murf follows the language setting.
+- **On Pipecat 1.5 and later, `stop` and `cancel` disconnect once.** Earlier releases still disconnect from these methods, because the base class does not.
+- **A dropped socket closes its open contexts** before reconnecting, using Pipecat's own context close where that exists. Audio already queued still plays, and the rest of the turn uses a new context. A connection that stays up is unchanged.
+
+### Pipecat 1.12.0–1.17.0
+- No TTS constructor or `run_tts` signature change in those releases required a rewrite. `text_filters` and `send_with_retry` are deprecated upstream and this service does not use them.
+
 ## [0.2.6] - 2026-08-13
 
 ### Changed

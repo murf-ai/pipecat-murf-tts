@@ -41,9 +41,9 @@ Official [Murf AI](https://murf.ai/) Text-to-Speech integration for [Pipecat](ht
 
 ## Pipecat Compatibility
 
-**Tested with Pipecat v1.5.0**
+**Tested with Pipecat v1.17.0**
 
-This integration has been tested with Pipecat version 1.5.0. It supports `pipecat-ai` versions from `0.0.108` up to (but not including) `2.0.0`. For compatibility with other versions, please refer to the [Pipecat changelog](https://github.com/pipecat-ai/pipecat/blob/main/CHANGELOG.md).
+This integration installs with `pipecat-ai` versions from `0.0.108` up to (but not including) `2.0.0`. Newer features, such as word timestamps and mid-turn voice or language changes, need a recent Pipecat release (v1.12.0 or later). The 0.2.7 update follows the [v1.12.0](https://github.com/pipecat-ai/pipecat/releases/tag/v1.12.0) through [v1.17.0](https://github.com/pipecat-ai/pipecat/releases/tag/v1.17.0) release notes. Those releases did not change the websocket TTS constructor or `run_tts` signature this plugin uses.
 
 ## Features
 
@@ -53,6 +53,7 @@ This integration has been tested with Pipecat version 1.5.0. It supports `pipeca
 - 🌍 **Multi-Language Support**: Support for multiple languages and locales
 - 🔧 **Flexible Configuration**: Comprehensive audio format and quality options
 - 📊 **Metrics Support**: Built-in performance tracking and monitoring
+- ⏱️ **Word timestamps**: Optional Falcon word timing, forwarded to Pipecat for playback-aligned text
 
 ## Installation
 
@@ -177,13 +178,17 @@ The `MurfTTSService.InputParams` class provides extensive configuration options:
 | `rate` | `int` | `0` | `-50` to `50` | Speech rate adjustment |
 | `pitch` | `int` | `0` | `-50` to `50` | Pitch adjustment |
 | `variation` | `int` | `1` | `0` to `5` | Variation in pause, pitch, and speed (Gen2 only) |
-| `model` | `str` | `"falcon-2"` | `"falcon-2"`, `"FALCON"`, `"GEN2"` | The model to use for audio output |
+| `model` | `str` | `"falcon-2.1"` | `"falcon-2.1"`, `"falcon-2"`, `"FALCON"`, `"GEN2"` | WebSocket model. Only Falcon 2.1 is served. Older Falcon ids use 2.1. GEN2 is not served on this endpoint |
 | `sample_rate` | `int` | `24000` | `8000`, `16000`, `24000`, `44100`, `48000` | Audio sample rate in Hz. When set, takes priority over a `sample_rate` passed to the service constructor. Defaults to `24000` (Falcon's native rate; lower latency for real-time agents). |
 | `channel_type` | `str` | `"MONO"` | `"MONO"`, `"STEREO"` | Audio channel configuration |
 | `format` | `str` | `"PCM"` | `"MP3"`, `"WAV"`, `"FLAC"`, `"ALAW"`, `"ULAW"`, `"PCM"`, `"OGG"` | Audio output format |
-| `min_buffer_size` | `int` | `40` | `40` to `160` | Minimum characters to buffer before synthesis when no sentence boundary is detected. Larger values improve prosody; smaller values reduce TTFB. |
-| `max_buffer_delay_in_ms` | `int` | `300` | `0` to `1000` | Maximum wait (ms) before flushing buffered text if `min_buffer_size` has not been reached. |
-| `multi_native_locale` | `str` | `None` | Language codes (e.g., `"en-US"`) | Language for Gen2 model audio |
+| `min_buffer_size` | `int` | `40` | `0` to `1000` | Minimum characters to buffer before synthesis when no sentence boundary is detected. `0` flushes immediately. Larger values improve prosody. The Murf server default is 100; this client still defaults to 40. |
+| `max_buffer_delay_in_ms` | `int` | `300` | `0` to `1000` | Maximum wait (ms) before flushing buffered text if `min_buffer_size` has not been reached. `0` does not wait on time. |
+| `predictive_chunking` | `str` | `None` | `"strict"`, `"lenient"` | How eagerly an ambiguous ending such as `2 p.m.` is treated as complete. `None` leaves the server default (`strict`). |
+| `add_word_timestamps` | `bool` | `False` | `True`, `False` | When `True`, Falcon sends word start and end times for the whole connection. Pipecat emits the text that was sent, in playback order. Chinese, Japanese, and Korean locales fall back to sentence text. |
+| `volume_offset` | `int` | `None` | `-50` to `50` | Relative loudness. `None` omits the field (server default 0). |
+| `locale` | `str` | `None` | Language codes (e.g., `"en-US"`) | Language for generated audio, and for Pipecat sentence aggregation. |
+| `multi_native_locale` | `str` | `None` | Language codes (e.g., `"en-US"`) | Deprecated by Murf; use `locale`. Still accepted, and sent to Murf as `locale`. `locale` wins when both are set. |
 | `pronunciation_dictionary` | `dict` | `None` | Custom pronunciation mappings | Dictionary for custom word pronunciations |
 
 ### Example with Custom Configuration
@@ -204,9 +209,10 @@ tts = MurfTTSService(
         format="WAV",
         min_buffer_size=60,  # More context before synthesis
         max_buffer_delay_in_ms=500,  # Cap wait time for incomplete sentences
-        multi_native_locale="en-US",
+        locale="en-US",
+        add_word_timestamps=True,
         pronunciation_dictionary={
-            "Pipecat": {"pronunciation": "pipe-cat"},
+            "Pipecat": {"type": "SAY_AS", "pronunciation": "pipe-cat"},
         },
     ),
 )
